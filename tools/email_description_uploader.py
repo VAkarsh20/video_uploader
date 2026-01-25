@@ -5,11 +5,12 @@ from pathlib import Path
 import yaml
 
 try:
-    from logger import Logger
+    from utils import Logger, get_most_recent_files
 except ImportError:
     repo_root = Path(__file__).resolve().parents[1]
-    sys.path.insert(0, str(repo_root))
-    from logger import Logger
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from utils import Logger, get_most_recent_files
 
 
 def get_config(login_file: Path) -> dict:
@@ -90,14 +91,25 @@ def main(argv: list[str] | None = None) -> int:
     if len(argv) >= 2:
         file_path = Path(argv[1])
     else:
-        prompt = f"\n{Logger.BOLD}{Logger.INFO}[INPUT]{Logger.ENDC} Enter the path to the description file (or 'q' to quit): "
-        print(prompt, end="")
-        user_input = input().strip().strip("'").strip('"')
-
-        if user_input.lower() in ["q", "quit", ""]:
-            Logger.info("Exiting workflow.")
-            return 0
-        file_path = Path(user_input)
+        # Check for most recent file first
+        recent_description = get_most_recent_files("shorts_descriptions", n=1)
+        if recent_description:
+            recent_file = Path(recent_description[0])
+            confirm = Logger.input(f"Use the most recent file?\n  '{recent_file.name}' (y/n): ")
+            if confirm.lower() == "y":
+                file_path = recent_file
+            else:
+                user_input = Logger.input("Enter the path to the description file (or 'q' to quit): ").strip().strip("'").strip('"')
+                if user_input.lower() in ["q", "quit", ""]:
+                    Logger.info("Exiting workflow.")
+                    return 0
+                file_path = Path(user_input)
+        else:
+            user_input = Logger.input("Enter the path to the description file (or 'q' to quit): ").strip().strip("'").strip('"')
+            if user_input.lower() in ["q", "quit", ""]:
+                Logger.info("Exiting workflow.")
+                return 0
+            file_path = Path(user_input)
 
     # 2. Execute with unified error handling
     try:

@@ -1,0 +1,21 @@
+2026-01-17 12:20:37,420 - ERROR - Google Photos Error: ('invalid_grant: Token has been expired or revoked.', {'error': 'invalid_grant', 'error_description': 'Token has been expired or revoked.'})
+2026-01-17 12:22:02,611 - ERROR - Google Photos Error: ('invalid_grant: Token has been expired or revoked.', {'error': 'invalid_grant', 'error_description': 'Token has been expired or revoked.'})
+2026-01-17 12:23:01,784 - INFO - PHASE: STARTING GOOGLE PHOTOS UPLOAD
+2026-01-17 12:23:01,785 - INFO - Uploading .JPG: Creators Choice Awards Annoucement-Cover.jpg...
+2026-01-17 12:23:02,406 - INFO - SUCCESS: Upload token received for Creators Choice Awards Annoucement-Cover.jpg
+2026-01-17 12:23:02,406 - INFO - Uploading .MOV: Creators Choice Awards Annoucement.mov...
+2026-01-17 12:23:09,474 - INFO - SUCCESS: Upload token received for Creators Choice Awards Annoucement.mov
+2026-01-17 12:23:11,323 - INFO - SUCCESS: Both items are now visible in your Google Photos library!
+2026-01-20 14:26:24,131 - INFO - PHASE: STARTING GOOGLE PHOTOS UPLOAD
+2026-01-20 14:26:24,131 - INFO - Uploading .JPG: Creators Choice Awards Nominations-Cover.jpg...
+2026-01-20 14:26:24,685 - INFO - SUCCESS: Upload token received for Creators Choice Awards Nominations-Cover.jpg
+2026-01-20 14:26:24,685 - INFO - Uploading .MOV: Creators Choice Awards Nominations.mov...
+2026-01-20 14:26:34,847 - INFO - SUCCESS: Upload token received for Creators Choice Awards Nominations.mov
+2026-01-20 14:26:37,164 - INFO - SUCCESS: Both items are now visible in your Google Photos library!
+2026-01-23 11:01:03,188 - ERROR - File not found: Oscars Nominations Reactions.mov
+2026-01-23 11:01:18,424 - INFO - PHASE: STARTING GOOGLE PHOTOS UPLOAD
+2026-01-23 11:01:18,424 - INFO - Uploading .JPG: Oscars Nominations Reactions-Cover.jpg...
+2026-01-23 11:01:19,167 - INFO - SUCCESS: Upload token received for Oscars Nominations Reactions-Cover.jpg
+2026-01-23 11:01:19,167 - INFO - Uploading .MOV: Oscars Nominations Reactions.mov...
+2026-01-23 11:01:43,818 - INFO - SUCCESS: Upload token received for Oscars Nominations Reactions.mov
+2026-01-23 11:01:45,785 - INFO - SUCCESS: Both items are now visible in your Google Photos library!

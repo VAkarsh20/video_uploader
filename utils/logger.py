@@ -80,3 +80,8 @@ class Logger:
             logging.getLogger(__name__).info(
                 f"Progress: {current}/{total} Clips (Complete)"
             )
+
+    @staticmethod
+    def input(msg):
+        print(f"\n{Logger.WARNING}[INPUT] {msg} {Logger.ENDC}", end="")
+        return input().strip().strip("'").strip('"')

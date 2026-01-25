@@ -3,10 +3,27 @@ import re
 from datetime import datetime
 from typing import Any, List
 
-from logger import Logger
-from .gemini_prompts import GEMINI_GENERATE_DESCRIPTION_PROMPT
-from .gemini_prompts import GEMINI_PROOFREAD_DESCRIPTION_PROMPT
-from .chat import call_gemini
+import sys
+from pathlib import Path
+
+# Fix imports for running as a script from the project root
+repo_root = str(Path(__file__).resolve().parents[1])
+if repo_root not in sys.path:
+    sys.path.insert(0, repo_root)
+
+from utils import (
+    Logger,
+    call_gemini,
+    create_gemini_chat,
+    create_gemini_client,
+    GEMINI_GENERATE_DESCRIPTION_PROMPT,
+    GEMINI_PROOFREAD_DESCRIPTION_PROMPT,
+    get_most_recent_files,
+)
+
+from utils import get_most_recent_video_folder
+import argparse
+from getkey import getkey, keys
 
 
 class DescriptionGenerator:
@@ -15,45 +32,92 @@ class DescriptionGenerator:
     Intended to replace the previous module-level helper functions.
     """
 
-    def __init__(self, client: Any = None, chat: Any = None, examples_dir: str = "shorts_descriptions"):
+    def __init__(self, client: Any = None, chat: Any = None, descriptions_dir: str = "shorts_descriptions"):
         """Create a DescriptionGenerator.
 
         Args:
             client: Optional Gemini/GenAI client instance used for any direct client
                 interactions (not required for chat-based flows).
             chat: Optional chat session object. If provided, `send_prompt` will use it.
-            examples_dir: Path to a directory containing example caption files used
+            descriptions_dir: Path to a directory containing example caption files used
                 for few-shot prompt construction.
         """
         self.client = client
         self.chat = chat
-        self.examples_dir = examples_dir
+        self.descriptions_dir = descriptions_dir
 
-    def get_most_recent_files(self, directory: str, n: int = 3) -> List[str]:
-        """Return the most recently modified files in `directory`.
-
-        Args:
-            directory: Path to scan for files.
-            n: Number of recent files to return (default 3).
-
-        Returns:
-            List of absolute file paths (may be shorter than `n` if not enough files).
+    def generate_description(self):
         """
-        # If the directory doesn't exist, warn and return an empty list
-        if not os.path.exists(directory):
-            Logger.warning(f"Directory '{directory}' does not exist.")
-            return []
+        Orchestrates the full video description generation flow.
 
-        # Filter out directories and hidden/system files (like .DS_Store)
-        files = [
-            os.path.join(directory, f)
-            for f in os.listdir(directory)
-            if os.path.isfile(os.path.join(directory, f)) and not f.startswith(".")
-        ]
+        This method handles the high-level logic:
+        1. CLI argument parsing for topic and SRT file.
+        2. Initial Gemini prompt generation and call (Phase 1).
+        3. Interactive user pause for review.
+        4. Final proofreading and refinement (Phase 2).
+        5. File management and persistent logging.
+        """
+        # Setup persistent logging
+        log_file = "automation_debug.log"
+        Logger(log_file_path=log_file)
 
-        # Sort by modification time (most recent first) and return the top `n`
-        files.sort(key=lambda x: os.path.getmtime(x), reverse=True)
-        return files[:n]
+        # CLI Argument Parsing
+        parser = argparse.ArgumentParser(
+            description="Generate a Gemini prompt for video descriptions."
+        )
+        parser.add_argument("topic", help="The topic of the video.")
+        parser.add_argument("srt_file", help="The path to the SRT file for the transcript.")
+        args = parser.parse_args()
+
+        topic, srt_file = args.topic, args.srt_file
+
+        # Initialize the AI Session (if not already provided)
+        if not self.client:
+            self.client = create_gemini_client()
+        if not self.chat:
+            self.chat = create_gemini_chat(self.client)
+
+        # Prep data
+        prompt = self.generate_prompt(topic, srt_file)
+        filename = self.get_filename(topic)
+
+        # PHASE 1: Generate initial ideas
+        if prompt:
+            description = self.send_prompt_to_gemini(prompt, "Calling Gemini for Ideas")
+            if description:
+                self.save_output(filename, description)
+            else:
+                return
+        else:
+            return
+
+        # INTERACTIVE STEP: Pause for user review before proofreading
+        print(
+            f"{Logger.WARNING}[INPUT]{Logger.ENDC} Create Description. Hit any key to send to Gemini or ESC to end... "
+        )
+        key = getkey()
+        if key == keys.ESC:
+            Logger.info("ESC detected. Ending flow.")
+            return
+
+        # PHASE 2: Proofreading
+        # Because we use the 'chat' object, Gemini already knows the previous 'description'
+        try:
+            description = Path(filename).read_text(encoding="utf-8").strip()
+        except Exception as e:
+            Logger.error(f"Failed to read description from {filename}: {e}")
+            description = ""
+        proofread_prompt = GEMINI_PROOFREAD_DESCRIPTION_PROMPT.format(caption=description)
+        if proofread_prompt:
+            proofread_description = self.send_prompt_to_gemini(
+                proofread_prompt, "Calling Gemini for Proofreading"
+            )
+
+            if proofread_description:
+                self.save_output(filename, proofread_description)
+            else:
+                Logger.error("Failed to get proofread description from Gemini.")
+
 
     def generate_prompt(self, topic: str, srt_file_path: str) -> str | None:
         """Build the final Gemini prompt using the transcript and example captions.
@@ -78,7 +142,7 @@ class DescriptionGenerator:
 
         # 2. Retrieve the 3 most recent captions to use as style references
         Logger.info("Fetching recent caption examples for style matching...")
-        caption_files = self.get_most_recent_files("shorts_descriptions")
+        caption_files = get_most_recent_files("shorts_descriptions")
         captions = []
         titles = []  # New list for titles
 
@@ -126,7 +190,7 @@ class DescriptionGenerator:
             Logger.error(f"Formatting error: Missing key in prompt template: {e}")
             return None
 
-    def generate_description(self, prompt: str, phase: str) -> str | None:
+    def send_prompt_to_gemini(self, prompt: str, phase: str) -> str | None:
         """Send `prompt` to Gemini using the configured chat session to generate a description.
 
         Args:
@@ -162,23 +226,28 @@ class DescriptionGenerator:
         date_str = datetime.now().strftime("%Y-%m-%d")
         # Remove chars that are illegal in Windows/macOS filenames
         safe_topic = re.sub(r'[\\/*?:"<>|]', "", topic).strip()
-        return f"{safe_topic} ({date_str}).md"
+        filename = f"{safe_topic} ({date_str}).md"
+        return os.path.join(self.descriptions_dir, filename)
 
-    def save_output(self, filename: str, description: str) -> None:
-        """Append Gemini `description` to `filename`.
+    def save_output(self, file_path: str, description: str) -> None:
+        """Append Gemini `description` to the file at `file_path`.
 
-        The method uses append mode so multiple phases (ideas, proofreading) can be
-        saved to the same file.
-
-        Args:
-            filename: Destination markdown filename.
-            description: Text to append to the file.
+        The method handles directory creation if needed and appends content.
         """
         try:
             # Appends the Gemini output to the Markdown file. Using 'a' (append)
             # to preserve the 'Ideas' and 'Proofreading' phases in one file.
-            with open(filename, "a", encoding="utf-8") as md_file:
+            with open(file_path, "a", encoding="utf-8") as md_file:
                 md_file.write(f"\n\n---\n\n{description}")
-            Logger.success(f"File updated: {filename}")
+            Logger.success(f"File updated: {file_path}")
         except Exception as e:
             Logger.error(f"Could not save file: {e}")
+
+
+
+
+
+
+
+if __name__ == "__main__":
+    DescriptionGenerator().generate_description()

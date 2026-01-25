@@ -1,0 +1,177 @@
+import os
+import sys
+from pathlib import Path
+import googleapiclient.errors
+from googleapiclient.http import MediaFileUpload
+import time
+
+# Ensure project root is on sys.path so top-level packages (like `utils`) are importable
+project_root = Path(__file__).resolve().parents[1]
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
+from utils.description_extractor import extract_description_parts, extract_topic_and_description
+from utils import YoutubeTagsGenerator, YOUTUBE_DESCRIPTION, create_youtube_client, Logger
+from utils.filepath_utils import get_video_asset_paths
+
+
+class YoutubeUploader:
+    """
+    Orchestrates the discovery and uploading of video assets to YouTube.
+    """
+
+    def __init__(self, scopes: list[str] = [
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube.force-ssl",
+    ]):
+        self.scopes = scopes
+
+    def upload_video(self):
+        """
+        Main entry point for the uploader workflow.
+        Discovers assets and initiates the upload.
+        """
+        Logger.phase("YouTube Upload")
+        video_file, cover_file, srt_file_path = get_video_asset_paths()
+
+        # If the user chose to quit ('q'), exit the script gracefully
+        if not video_file:
+            sys.exit(0)
+
+        Logger(log_file_path="automation.log")
+
+        # Get description assets
+        topic, raw_description, title, youtube_description = self.get_description_assets()
+
+        self.send_to_youtube(
+            video_file=video_file,
+            title=title,
+            description=youtube_description,
+            tags=YoutubeTagsGenerator().generate_tags(topic, raw_description),
+            srt_file_path=srt_file_path,
+        )
+
+    def send_to_youtube(self, video_file, title, description, tags, srt_file_path, category_id="1"):
+        """
+        Interacts with the YouTube API to upload the video and metadata.
+        """
+        Logger.info(f"Preparing to upload: {video_file}")
+        youtube = create_youtube_client(self.scopes)
+
+        body = {
+            "snippet": {
+                "title": title,
+                "description": description,
+                "tags": tags,
+                "categoryId": category_id,
+                "defaultAudioLanguage": "en-US",  # Video Language: English (United States)
+            },
+            "status": {
+                "privacyStatus": "private",  # options: public, private, unlisted
+                "selfDeclaredMadeForKids": False,
+                "madeForKids": False,
+                "embeddable": True,
+                "license": "youtube",
+                "publicStatsViewable": True,
+                "containsSyntheticMedia": False,
+            },
+        }
+
+        # Call the API's videos.insert method to create and upload the video
+        insert_request = youtube.videos().insert(
+            part="snippet,status",
+            body=body,
+            media_body=MediaFileUpload(video_file, chunksize=-1, resumable=True),
+        )
+
+        print(f"Uploading file: {video_file}...")
+        response = None
+        while response is None:
+            status, response = insert_request.next_chunk()
+            if status:
+                print(f"Uploaded {int(status.progress() * 100)}%")
+
+        video_id = response["id"]
+        Logger.success(f"Upload Complete! Video ID: {video_id}")
+
+        # Now upload the captions using the same 'youtube' client
+        if srt_file_path and os.path.exists(srt_file_path):
+            self.upload_caption(youtube, video_id, srt_file_path)
+            # Give YouTube a moment to register the new entry
+            time.sleep(2)
+            self.verify_caption_status(youtube, video_id)
+        else:
+            Logger.warning("SRT file path not provided or not found, skipping caption upload.")
+
+    def get_description_assets(self):
+        """
+        Prompts user for description file and parses it.
+        """
+        user_input = Logger.input("Enter the path to the description file (or 'q' to quit): ")
+        if user_input.lower() in ["q", "quit"]:
+            Logger.info("Exiting workflow.")
+            sys.exit(0)
+
+        path = Path(user_input)
+        topic, raw_description = extract_topic_and_description(path)
+        description_parts = extract_description_parts(raw_description)
+
+        # description_parts: [title, synopsis, thoughts, hashtags]
+        title = description_parts[0]
+        youtube_description = YOUTUBE_DESCRIPTION.format(
+            synopsis=description_parts[1],
+            thoughts=description_parts[2],
+            hashtags=description_parts[3],
+        )
+
+        return topic, raw_description, title, youtube_description
+
+    def upload_caption(self, youtube, video_id, srt_file_path):
+        """Uploads an SRT file as a caption track for the specified video."""
+        Logger.info(f"Uploading captions for video ID: {video_id}...")
+
+        body = {
+            "snippet": {
+                "videoId": video_id,
+                "language": "en-US",
+                "isDefault": True,
+            }
+        }
+
+        insert_request = youtube.captions().insert(
+            part="snippet",
+            body=body,
+            media_body=MediaFileUpload(srt_file_path, mimetype="application/octet-stream"),
+            sync=False,
+        )
+
+        response = insert_request.execute()
+        Logger.success(f"Captions uploaded! Status: {response['snippet']['status']}")
+
+    def verify_caption_status(self, youtube, video_id):
+        """Fetches the list of captions for a video and prints their current status."""
+        try:
+            request = youtube.captions().list(part="snippet", videoId=video_id)
+            response = request.execute()
+            Logger.info(f"Checking caption registry for Video ID: {video_id}...")
+
+            items = response.get("items", [])
+            if not items:
+                Logger.warning("No caption tracks found in the registry yet.")
+                return
+
+            for item in items:
+                name = item["snippet"]["name"]
+                lang = item["snippet"]["language"]
+                status = item["snippet"]["status"]
+                track_kind = item["snippet"].get("trackKind", "standard")
+
+                Logger.success(f"Track Found: '{name}' [{lang}]")
+                print(f"      └─ Status: {status} | Type: {track_kind}")
+
+        except Exception as e:
+            Logger.error(f"Could not verify captions: {e}", exc_info=True)
+
+
+if __name__ == "__main__":
+    YoutubeUploader().upload_video()

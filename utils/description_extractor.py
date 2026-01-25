@@ -6,20 +6,28 @@ Expected MD format:
 3..n. Thoughts (one or more paragraphs), terminated by a line containing a single dash `-`
 Last. Hashtags (single line starting with `#`)
 
-Usage: import from `utils.description_to_list` and call `description_to_list(Path)`
+Usage: import from `utils.description_extractor` and call `extract_description(Path)`
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
-
-def description_to_list(path: Path):
+def extract_topic_and_description(path: Path):
+    """
+    Returns the topic (filename without extension and date) and the full file content as a string.
+    """
     text = path.read_text(encoding="utf-8").strip()
-    if not text:
+    # Extract topic from filename: "Title (YYYY-MM-DD)" -> "Title"
+    topic = re.sub(r'\s*\(\d{4}-\d{2}-\d{2}\)$', '', path.stem)
+    return topic, text
+
+def extract_description_parts(description: str):
+    if not description:
         return []
 
-    lines = text.splitlines()
+    lines = description.splitlines()
 
     # Title is the first non-empty line
     idx = 0
@@ -75,7 +83,6 @@ def description_to_list(path: Path):
 
     return parts
 
-
 def main():
     if len(sys.argv) < 2:
         print("Usage: md_to_list.py path/to/file.md", file=sys.stderr)
@@ -84,8 +91,10 @@ def main():
     if not path.exists():
         print(f"File not found: {path}", file=sys.stderr)
         sys.exit(2)
-    parts = description_to_list(path)
-    print(json.dumps(parts, ensure_ascii=False))
+    topic, description = extract_topic_and_description(path)
+    parts = extract_description_parts(description)
+    output = {"topic": topic, "parts": parts}
+    print(json.dumps(output, ensure_ascii=False))
 
 
 if __name__ == "__main__":
