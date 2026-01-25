@@ -52,7 +52,7 @@ def retrieve_video_asset_paths(folder_path):
     return video, cover, transcript
 
 
-def get_video_asset_paths():
+def get_video_asset_paths(folder_path: str = None) -> tuple[str, str, str]:
     """
     Interactively prompts the user for a directory path and validates video assets.
 
@@ -67,6 +67,15 @@ def get_video_asset_paths():
     Logger(log_file_path="automation.log")
 
     Logger.phase("Video Asset Discovery")
+
+    if folder_path:
+        Logger.info(f"Direct folder path provided: {folder_path}")
+        video, cover, transcript = retrieve_video_asset_paths(folder_path)
+        Logger.info(f"Video Path: {video}")
+        Logger.info(f"Cover Path: {cover}")
+        Logger.info(f"Transcript Path: {transcript}")
+        Logger.success("All required assets located successfully.")
+        return video, cover, transcript
 
     # Check for most recent folder first
     recent_folder = get_most_recent_video_folder()

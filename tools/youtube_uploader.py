@@ -10,8 +10,16 @@ project_root = Path(__file__).resolve().parents[1]
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from utils.description_extractor import extract_description_parts, extract_topic_and_description
-from utils import YoutubeTagsGenerator, YOUTUBE_DESCRIPTION, create_youtube_client, Logger
+from utils.description_extractor import (
+    extract_description_parts,
+    extract_topic_and_description,
+)
+from utils import (
+    YoutubeTagsGenerator,
+    YOUTUBE_DESCRIPTION,
+    create_youtube_client,
+    Logger,
+)
 from utils.filepath_utils import get_video_asset_paths
 
 
@@ -20,19 +28,22 @@ class YoutubeUploader:
     Orchestrates the discovery and uploading of video assets to YouTube.
     """
 
-    def __init__(self, scopes: list[str] = [
-        "https://www.googleapis.com/auth/youtube.upload",
-        "https://www.googleapis.com/auth/youtube.force-ssl",
-    ]):
+    def __init__(
+        self,
+        scopes: list[str] = [
+            "https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.force-ssl",
+        ],
+    ):
         self.scopes = scopes
 
-    def upload_video(self):
+    def upload_video(self, folder_path: str = None):
         """
         Main entry point for the uploader workflow.
         Discovers assets and initiates the upload.
         """
         Logger.phase("YouTube Upload")
-        video_file, cover_file, srt_file_path = get_video_asset_paths()
+        video_file, cover_file, srt_file_path = get_video_asset_paths(folder_path)
 
         # If the user chose to quit ('q'), exit the script gracefully
         if not video_file:
@@ -41,7 +52,9 @@ class YoutubeUploader:
         Logger(log_file_path="automation.log")
 
         # Get description assets
-        topic, raw_description, title, youtube_description = self.get_description_assets()
+        topic, raw_description, title, youtube_description = (
+            self.get_description_assets()
+        )
 
         self.send_to_youtube(
             video_file=video_file,
@@ -51,7 +64,9 @@ class YoutubeUploader:
             srt_file_path=srt_file_path,
         )
 
-    def send_to_youtube(self, video_file, title, description, tags, srt_file_path, category_id="1"):
+    def send_to_youtube(
+        self, video_file, title, description, tags, srt_file_path, category_id="1"
+    ):
         """
         Interacts with the YouTube API to upload the video and metadata.
         """
@@ -101,13 +116,17 @@ class YoutubeUploader:
             time.sleep(2)
             self.verify_caption_status(youtube, video_id)
         else:
-            Logger.warning("SRT file path not provided or not found, skipping caption upload.")
+            Logger.warning(
+                "SRT file path not provided or not found, skipping caption upload."
+            )
 
     def get_description_assets(self):
         """
         Prompts user for description file and parses it.
         """
-        user_input = Logger.input("Enter the path to the description file (or 'q' to quit): ")
+        user_input = Logger.input(
+            "Enter the path to the description file (or 'q' to quit): "
+        )
         if user_input.lower() in ["q", "quit"]:
             Logger.info("Exiting workflow.")
             sys.exit(0)
@@ -141,7 +160,9 @@ class YoutubeUploader:
         insert_request = youtube.captions().insert(
             part="snippet",
             body=body,
-            media_body=MediaFileUpload(srt_file_path, mimetype="application/octet-stream"),
+            media_body=MediaFileUpload(
+                srt_file_path, mimetype="application/octet-stream"
+            ),
             sync=False,
         )
 

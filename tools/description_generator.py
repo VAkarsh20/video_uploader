@@ -46,12 +46,16 @@ class DescriptionGenerator:
         self.chat = chat
         self.descriptions_dir = descriptions_dir
 
-    def generate_description(self):
+    def generate_description(self, topic: str = None, srt_file: str = None) -> str | None:
         """
         Orchestrates the full video description generation flow.
 
+        Args:
+            topic: Optional topic string. If not provided, prompts the user.
+            srt_file: Optional path to the SRT file. If not provided, prompts the user.
+
         This method handles the high-level logic:
-        1. CLI argument parsing for topic and SRT file.
+        1. Parameter discovery or interactive input.
         2. Initial Gemini prompt generation and call (Phase 1).
         3. Interactive user pause for review.
         4. Final proofreading and refinement (Phase 2).
@@ -61,15 +65,11 @@ class DescriptionGenerator:
         log_file = "automation_debug.log"
         Logger(log_file_path=log_file)
 
-        # CLI Argument Parsing
-        parser = argparse.ArgumentParser(
-            description="Generate a Gemini prompt for video descriptions."
-        )
-        parser.add_argument("topic", help="The topic of the video.")
-        parser.add_argument("srt_file", help="The path to the SRT file for the transcript.")
-        args = parser.parse_args()
-
-        topic, srt_file = args.topic, args.srt_file
+        # 1. Parameter discovery or interactive input
+        if not topic:
+            topic = Logger.input("Enter the topic of the video: ")
+        if not srt_file:
+            srt_file = Logger.input("Enter the path to the SRT file: ")
 
         # Initialize the AI Session (if not already provided)
         if not self.client:
@@ -117,6 +117,8 @@ class DescriptionGenerator:
                 self.save_output(filename, proofread_description)
             else:
                 Logger.error("Failed to get proofread description from Gemini.")
+
+        return filename
 
 
     def generate_prompt(self, topic: str, srt_file_path: str) -> str | None:
@@ -242,11 +244,6 @@ class DescriptionGenerator:
             Logger.success(f"File updated: {file_path}")
         except Exception as e:
             Logger.error(f"Could not save file: {e}")
-
-
-
-
-
 
 
 if __name__ == "__main__":
