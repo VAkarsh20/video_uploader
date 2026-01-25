@@ -33,7 +33,7 @@ class EmailDescriptionUploader:
             if recent_description:
                 recent_file = Path(recent_description[0])
                 confirm = Logger.input(
-                    f"Use the most recent file?\n  '{recent_file.name}' (y/n): "
+                    f"Use the most recent description file?\n  '{recent_file.name}' (y/n): "
                 )
                 if confirm.lower() == "y":
                     file_path = recent_file

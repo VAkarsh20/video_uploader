@@ -37,13 +37,22 @@ class YoutubeUploader:
     ):
         self.scopes = scopes
 
-    def upload_video(self, folder_path: str = None):
+    def upload_video(
+        self,
+        video_file: str = None,
+        cover_file: str = None,
+        srt_file_path: str = None,
+        description_file: str = None,
+    ):
         """
         Main entry point for the uploader workflow.
         Discovers assets and initiates the upload.
         """
         Logger.phase("YouTube Upload")
-        video_file, cover_file, srt_file_path = get_video_asset_paths(folder_path)
+
+        # 1. Discover video assets if not fully provided
+        if not all([video_file, cover_file, srt_file_path]):
+            video_file, cover_file, srt_file_path = get_video_asset_paths()
 
         # If the user chose to quit ('q'), exit the script gracefully
         if not video_file:
@@ -51,9 +60,9 @@ class YoutubeUploader:
 
         Logger(log_file_path="automation.log")
 
-        # Get description assets
+        # 2. Get description assets
         topic, raw_description, title, youtube_description = (
-            self.get_description_assets()
+            self.get_description_assets(description_file)
         )
 
         self.send_to_youtube(
@@ -120,13 +129,16 @@ class YoutubeUploader:
                 "SRT file path not provided or not found, skipping caption upload."
             )
 
-    def get_description_assets(self):
+    def get_description_assets(self, description_file: str = None):
         """
         Prompts user for description file and parses it.
         """
-        user_input = Logger.input(
-            "Enter the path to the description file (or 'q' to quit): "
-        )
+        if description_file:
+            user_input = str(description_file)
+        else:
+            user_input = Logger.input(
+                "Enter the path to the description file (or 'q' to quit): "
+            )
         if user_input.lower() in ["q", "quit"]:
             Logger.info("Exiting workflow.")
             sys.exit(0)

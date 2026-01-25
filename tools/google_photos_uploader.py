@@ -30,39 +30,68 @@ class GooglePhotosUploader:
         self.scopes = scopes
         self.creds = None
 
-    def upload_to_google_photos(self, folder_path: str | Path | None = None):
+    def upload_to_google_photos(
+        self, cover: str | Path | None = None, video: str | Path | None = None
+    ):
         """
         Orchestrates the discovery and upload process.
         """
         # 1. Gather Inputs
         files_to_upload = []
-        folder_path = folder_path or Path(Logger.input(
-            "Enter path for folder (containing 1 jpg and 1 mov) or press Enter to specify files manually: "
-        ).strip("'\""))
 
-        if folder_path:
-            if folder_path.exists() and folder_path.is_dir():
-                # Glob for files (checking both cases for safety)
-                jpgs = list(folder_path.glob("*.jpg")) + list(folder_path.glob("*.JPG"))
-                movs = list(folder_path.glob("*.mov")) + list(folder_path.glob("*.MOV"))
+        if cover and video:
+            files_to_upload = [Path(cover), Path(video)]
+        elif cover or video:
+            # One specified, ask for other
+            if not cover:
+                user_input = Logger.input(
+                    "Enter path for Cover Image (or 'q' to quit): "
+                ).strip("'\"")
+                if user_input.lower() in ["q", "quit"]:
+                    return
+                cover = Path(user_input)
+            if not video:
+                user_input = Logger.input(
+                    "Enter path for 4k Video (or 'q' to quit): "
+                ).strip("'\"")
+                if user_input.lower() in ["q", "quit"]:
+                    return
+                video = Path(user_input)
+            files_to_upload = [Path(cover), Path(video)]
+        else:
+            # Neither specified, ask for folder
+            folder_input = Logger.input(
+                "Enter path for folder (containing 1 jpg and 1 mov) or press Enter to specify files manually: "
+            ).strip("'\"")
 
-                # De-duplicate in case of case-insensitive filesystem overlap
-                jpgs = list(set(jpgs))
-                movs = list(set(movs))
-
-                if len(jpgs) == 1 and len(movs) == 1:
-                    files_to_upload = [jpgs[0], movs[0]]
-                    Logger.success(
-                        f"Found files in folder:\n  Image: {jpgs[0].name}\n  Video: {movs[0].name}"
+            if folder_input:
+                folder_path = Path(folder_input)
+                if folder_path.exists() and folder_path.is_dir():
+                    # Glob for files (checking both cases for safety)
+                    jpgs = list(folder_path.glob("*.jpg")) + list(
+                        folder_path.glob("*.JPG")
                     )
+                    movs = list(folder_path.glob("*.mov")) + list(
+                        folder_path.glob("*.MOV")
+                    )
+
+                    # De-duplicate in case of case-insensitive filesystem overlap
+                    jpgs = list(set(jpgs))
+                    movs = list(set(movs))
+
+                    if len(jpgs) == 1 and len(movs) == 1:
+                        files_to_upload = [jpgs[0], movs[0]]
+                        Logger.success(
+                            f"Found files in folder:\n  Image: {jpgs[0].name}\n  Video: {movs[0].name}"
+                        )
+                    else:
+                        Logger.warning(
+                            f"Folder must contain exactly 1 jpg and 1 mov. Found {len(jpgs)} jpgs and {len(movs)} movs."
+                        )
+                elif folder_path.exists():
+                    Logger.error("Path exists but is not a directory.")
                 else:
-                    Logger.warning(
-                        f"Folder must contain exactly 1 jpg and 1 mov. Found {len(jpgs)} jpgs and {len(movs)} movs."
-                    )
-            elif folder_path.exists():
-                Logger.error("Path exists but is not a directory.")
-            else:
-                Logger.error("Folder path does not exist.")
+                    Logger.error("Folder path does not exist.")
 
         if not files_to_upload:
             inputs = [("Cover Image", "image"), ("4k Video", "video")]
