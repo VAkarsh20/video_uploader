@@ -113,8 +113,8 @@ class GooglePhotosUploader:
 
         # 2. Authenticate and Process
         try:
-            creds = self.get_service()
             Logger.phase("Starting Google Photos Upload")
+            creds = self.get_service()
 
             tokens_to_finalize = []
             for p in files_to_upload:
@@ -141,8 +141,15 @@ class GooglePhotosUploader:
 
         if not creds or not creds.valid:
             if creds and creds.expired and creds.refresh_token:
-                creds.refresh(Request())
-            else:
+                try:
+                    creds.refresh(Request())
+                except Exception:
+                    # Token is invalid (e.g. revoked or expired refresh token), so we delete it and re-auth
+                    Logger.warning("Refresh token is invalid. Re-authenticating...")
+                    os.remove("token.pickle")
+                    creds = None
+
+            if not creds:
                 flow = InstalledAppFlow.from_client_secrets_file(
                     "/Users/akarshv/Desktop/personal_repos/movies/video_uploader/client_secrets.json",
                     self.scopes,

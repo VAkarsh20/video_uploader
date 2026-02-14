@@ -4,6 +4,7 @@ from pathlib import Path
 import googleapiclient.errors
 from googleapiclient.http import MediaFileUpload
 import time
+from utils.filepath_utils import get_description_file
 
 # Ensure project root is on sys.path so top-level packages (like `utils`) are importable
 project_root = Path(__file__).resolve().parents[1]
@@ -88,6 +89,7 @@ class YoutubeUploader:
                 "description": description,
                 "tags": tags,
                 "categoryId": category_id,
+                "defaultLanguage": "en-US",  # Video Language: English (United States)
                 "defaultAudioLanguage": "en-US",  # Video Language: English (United States)
             },
             "status": {
@@ -118,16 +120,17 @@ class YoutubeUploader:
         video_id = response["id"]
         Logger.success(f"Upload Complete! Video ID: {video_id}")
 
-        # Now upload the captions using the same 'youtube' client
-        if srt_file_path and os.path.exists(srt_file_path):
-            self.upload_caption(youtube, video_id, srt_file_path)
-            # Give YouTube a moment to register the new entry
-            time.sleep(2)
-            self.verify_caption_status(youtube, video_id)
-        else:
-            Logger.warning(
-                "SRT file path not provided or not found, skipping caption upload."
-            )
+        # TODO: Debug Captions Issues
+        # # Now upload the captions using the same 'youtube' client
+        # if srt_file_path and os.path.exists(srt_file_path):
+        #     self.upload_caption(youtube, video_id, srt_file_path)
+        #     # Give YouTube a moment to register the new entry
+        #     time.sleep(2)
+        #     self.verify_caption_status(youtube, video_id)
+        # else:
+        #     Logger.warning(
+        #         "SRT file path not provided or not found, skipping caption upload."
+        #     )
 
     def get_description_assets(self, description_file: str = None):
         """
@@ -136,12 +139,7 @@ class YoutubeUploader:
         if description_file:
             user_input = str(description_file)
         else:
-            user_input = Logger.input(
-                "Enter the path to the description file (or 'q' to quit): "
-            )
-        if user_input.lower() in ["q", "quit"]:
-            Logger.info("Exiting workflow.")
-            sys.exit(0)
+            user_input = get_description_file()
 
         path = Path(user_input)
         topic, raw_description = extract_topic_and_description(path)
@@ -165,6 +163,7 @@ class YoutubeUploader:
             "snippet": {
                 "videoId": video_id,
                 "language": "en-US",
+                "name": "English (United States)",
                 "isDefault": True,
             }
         }

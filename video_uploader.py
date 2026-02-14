@@ -5,7 +5,7 @@ from tools.description_generator import DescriptionGenerator
 from tools.email_description_uploader import EmailDescriptionUploader
 from tools.google_photos_uploader import GooglePhotosUploader
 from tools.youtube_uploader import YoutubeUploader
-from utils import Logger, get_video_asset_paths, get_most_recent_files
+from utils import Logger, get_video_asset_paths, get_description_file
 
 
 class VideoUploader:
@@ -28,7 +28,7 @@ class VideoUploader:
     def run_all(self):
         """Runs the full sequential workflow."""
         Logger.phase("Starting Full Video Workflow")
-        
+
         # 0. Discovery and Global Inputs
         video, cover, srt = get_video_asset_paths()
         if not video:
@@ -40,6 +40,13 @@ class VideoUploader:
             topic=topic, srt_file=srt
         )
         if not description_file:
+            return
+
+        check = Logger.input(
+            "Check the proofread gemini output on the description file. Press Enter to continue (or type 'esc' to leave): "
+        )
+        if check.lower() in ["esc", "exit", "quit"]:
+            Logger.info("User exited the flow.")
             return
 
         # 2. email_description
@@ -78,34 +85,16 @@ class VideoUploader:
     def run_upload_group(self):
         """Composite Stage: Email + Photos + YouTube."""
         Logger.phase("Starting Upload Bundle (Stages 2-4)")
-        
+
         # Discover assets once if not provided
         video, cover, srt = get_video_asset_paths()
         if not video:
             return
 
-        recent_description = get_most_recent_files("shorts_descriptions", n=1)
-        description_file = None
-        if recent_description:
-            recent_file = Path(recent_description[0])
-            confirm = Logger.input(
-                f"Use the most recent description file?\n  '{recent_file.name}' (y/n): "
-            )
-            if confirm.lower() == "y":
-                description_file = recent_file
-            else:
-                user_input = (
-                    Logger.input(
-                        "Enter the path to the description file (or 'q' to quit): "
-                    )
-                    .strip()
-                    .strip("'")
-                    .strip('"')
-                )
-                if user_input.lower() in ["q", "quit", ""]:
-                    Logger.info("Exiting workflow.")
-                    return 0
-                description_file = Path(user_input)
+        description_file = get_description_file()
+        if not description_file:
+             Logger.info("Exiting workflow.")
+             return
 
         # We'll need a description file for Email/YouTube
         # The email_uploader and youtube_uploader will prompt for it if not provided
@@ -117,7 +106,9 @@ class VideoUploader:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Orchestrator for the Video Uploader Tools")
+    parser = argparse.ArgumentParser(
+        description="Orchestrator for the Video Uploader Tools"
+    )
     parser.add_argument(
         "stage",
         nargs="?",

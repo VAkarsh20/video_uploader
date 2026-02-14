@@ -190,5 +190,37 @@ def get_most_recent_files(directory: str, n: int = 3) -> list[str]:
     return files[:n]
 
 
+def get_description_file() -> Path | None:
+    """
+    Interactively prompts the user to select the description file.
+
+    It checks for the most recent file in 'shorts_descriptions' and asks the user
+    if they want to use it. If not, it prompts for a file path.
+    """
+    recent_description = get_most_recent_files("shorts_descriptions", n=1)
+
+    if recent_description:
+        recent_file = Path(recent_description[0])
+        confirm = Logger.input(
+            f"Use the most recent description file?\n  '{recent_file.name}' (y/n): "
+        )
+        if confirm.lower() == "y":
+            return recent_file
+
+    user_input = (
+        Logger.input(
+            "Enter the path to the description file (or 'q' to quit): "
+        )
+        .strip()
+        .strip("'")
+        .strip('"')
+    )
+
+    if user_input.lower() in ["q", "quit", ""]:
+        return None
+
+    return Path(user_input)
+
+
 if __name__ == "__main__":
     get_video_asset_paths()

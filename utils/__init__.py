@@ -4,6 +4,7 @@ from .filepath_utils import (
     get_video_asset_paths,
     get_most_recent_video_folder,
     get_most_recent_files,
+    get_description_file,
 )
 from .youtube_utils import YOUTUBE_DESCRIPTION, create_youtube_client
 from .youtube_tags_generator import YoutubeTagsGenerator

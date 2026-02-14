@@ -29,6 +29,7 @@ How is this caption? This is my rough draft after getting inspiration from GEMIN
 
 # --- Client Initialization ---
 
+
 def create_gemini_client(api_keys_path="api_keys.yml"):
     """Reads API key from YAML and initializes the Google GenAI client."""
     try:
@@ -45,9 +46,11 @@ def create_gemini_client(api_keys_path="api_keys.yml"):
 
     return genai.Client(api_key=api_key)
 
+
 # --- Chat Management ---
 
-def create_gemini_chat(client: Any, model: str = "gemini-2.0-flash-exp"):
+
+def create_gemini_chat(client: Any, model: str = "gemini-2.5-flash"):
     """Starts a stateful chat session to maintain context between multiple calls."""
     return client.chats.create(model=model)
 
