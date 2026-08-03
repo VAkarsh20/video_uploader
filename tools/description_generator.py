@@ -176,7 +176,9 @@ class DescriptionGenerator:
 
         # 3. Inject variables into the master prompt template
         try:
+            current_date = datetime.now().strftime("%A, %B %d, %Y")
             final_prompt = GEMINI_GENERATE_DESCRIPTION_PROMPT.format(
+                date=current_date,
                 topic=topic,
                 transcript=transcript,
                 caption1=captions[0],

@@ -6,6 +6,8 @@ from .logger import Logger
 # --- Prompts ---
 
 GEMINI_GENERATE_DESCRIPTION_PROMPT = """
+Today's Date: {date}
+
 Write me captions for {topic} on Tiktok/Instagram Reels/Youtube Shorts. Focus on SEO optimization, Keyword usage, and Grammar/spelling. I am providing both my transcript for the video as well as a previous example captions from Tiktok to give you an idea of formatting:
 
 TRANSCRIPT:
