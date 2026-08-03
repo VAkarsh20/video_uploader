@@ -1,5 +1,6 @@
 import os
 import sys
+import re
 from pathlib import Path
 import googleapiclient.errors
 from googleapiclient.http import MediaFileUpload
@@ -62,15 +63,26 @@ class YoutubeUploader:
         Logger(log_file_path="automation.log")
 
         # 2. Get description assets
-        topic, raw_description, title, youtube_description = (
+        topic, raw_description, title, youtube_description, description_path = (
             self.get_description_assets(description_file)
         )
+
+        # Extract movie name: "Movie Name (yyyy-mm-dd).md" -> "Movie Name"
+        movie_name_raw = description_path.name
+        # Match pattern: {Movie Name} ({yyyy-mm-dd}).md
+        match = re.search(r"^(.*?)\s\(\d{4}-\d{2}-\d{2}\)", movie_name_raw)
+        if match:
+            movie_name = match.group(1)
+        else:
+            # Fallback to stem if pattern doesn't match (strips extension)
+            movie_name = description_path.stem
 
         self.send_to_youtube(
             video_file=video_file,
             title=title,
             description=youtube_description,
-            tags=YoutubeTagsGenerator().generate_tags(topic, raw_description),
+            tags=[],
+            # tags=YoutubeTagsGenerator().generate_tags(topic, raw_description),
             srt_file_path=srt_file_path,
         )
 
@@ -153,7 +165,7 @@ class YoutubeUploader:
             hashtags=description_parts[3],
         )
 
-        return topic, raw_description, title, youtube_description
+        return topic, raw_description, title, youtube_description, path
 
     def upload_caption(self, youtube, video_id, srt_file_path):
         """Uploads an SRT file as a caption track for the specified video."""

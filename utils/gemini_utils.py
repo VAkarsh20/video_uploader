@@ -24,7 +24,7 @@ EXAMPLE CAPTION 3: {title3}
 """
 
 GEMINI_PROOFREAD_DESCRIPTION_PROMPT = """
-How is this caption? This is my rough draft after getting inspiration from GEMINI. Focus in Keyword usage, SEO Optimization, Spelling and Grammar, and not using and words that would hurt the algorithm.
+How is this caption? This is my rough draft after getting inspiration from GEMINI. Focus on Keyword usage, SEO Optimization, Spelling and Grammar, and not using any words that would hurt the algorithm.
 
 {caption}
 """
@@ -52,7 +52,7 @@ def create_gemini_client(api_keys_path="api_keys.yml"):
 # --- Chat Management ---
 
 
-def create_gemini_chat(client: Any, model: str = "gemini-2.5-flash"):
+def create_gemini_chat(client: Any, model: str = "gemini-3.5-flash"):
     """Starts a stateful chat session to maintain context between multiple calls."""
     return client.chats.create(model=model)
 

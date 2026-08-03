@@ -63,6 +63,9 @@ class EmailDescriptionUploader:
                     Logger.info("Exiting workflow.")
                     return 0
                 file_path = Path(user_input)
+        else:
+            # Ensure it's a Path object if passed from outside
+            file_path = Path(file_path)
 
         # 2. Execute with unified error handling
         try:

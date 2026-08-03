@@ -1,72 +1,67 @@
-import time
 import pyperclip
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-from selenium.webdriver.firefox.service import Service
-from webdriver_manager.firefox import GeckoDriverManager
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
 from pathlib import Path
 import os
 
-from .logger import Logger
-from utils.description_extractor import extract_topic_and_description
+try:
+    from .logger import Logger
+    from .description_extractor import extract_topic_and_description
+except (ImportError, ValueError):
+    from logger import Logger
+    from description_extractor import extract_topic_and_description
 
 class YoutubeTagsGenerator:
     """
-    Handles automated generation of YouTube tags using Selenium and external tools.
+    Handles generation of YouTube tags using timeskip.io via a manual clipboard hybrid workflow.
     """
 
     def generate_tags(self, topic: str, description: str) -> list[str]:
         """
-        Generates YouTube tags from a description using timeskip.io via Selenium (Firefox).
+        Copies description to clipboard, prints the generation URL,
+        and prompts the user to input/paste the generated tags.
         """
-        options = webdriver.FirefoxOptions()
-        # options.add_argument("--headless") # Uncomment to run headless
-        
-        driver = webdriver.Firefox(service=Service(GeckoDriverManager().install()), options=options)
-        
+        # Copy description to clipboard for the user
         try:
-            # Navigate to the tool
-            driver.get("https://timeskip.io/tools/youtube-tags-generator")
-            
-            # Input description
-            input_area = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.XPATH, '//*[@id="tool"]/div/form/div/textarea'))
-            )
-            input_area.clear()
-            input_area.send_keys(description)
-            
-            # Click Generate button
-            generate_btn = driver.find_element(By.XPATH, '/html/body/div[1]/div/main/div[2]/section[1]/div/form/button')
-            generate_btn.click()
-            
-            # Wait 2 seconds
-            time.sleep(2)
-            
-            # Click Skip button
-            skip_btn = driver.find_element(By.XPATH, '/html/body/div[1]/div[2]/div/div[5]/button')
-            skip_btn.click()
-            
-            # Click Copy button
-            copy_btn = WebDriverWait(driver, 5).until(
-                 EC.element_to_be_clickable((By.XPATH, '//*[@id="tool"]/div/div/div[3]/button'))
-            )
-            copy_btn.click()
-            
-            # Retrieve from clipboard
-            time.sleep(0.5)
-            tags_string = pyperclip.paste()
-            
-            res = []
-            if tags_string:
-                res = [tag.strip() for tag in tags_string.split(',') if tag.strip()]
-            
-            res.append(['cinemapersonifed', 'Cinema Personified', 'Cinema Personified ' + topic, topic])
-            return res
-            
-        finally:
-            driver.quit()
+            pyperclip.copy(description)
+            clipboard_status = "Successfully copied description to your clipboard! 📋"
+        except Exception as e:
+            clipboard_status = f"Failed to auto-copy to clipboard: {e}"
+
+        print("\n" + "=" * 70)
+        print(" YOUTUBE TAG GENERATION (MANUAL HYBRID WORKFLOW) ".center(70, "="))
+        print("=" * 70)
+        print(f"[*] {clipboard_status}")
+        print("[*] Open the tag generator website in your browser:")
+        print("    👉 https://timeskip.io/tools/youtube-tags-generator")
+        print("\n[INSTRUCTIONS]:")
+        print(" 1. Paste the description (Ctrl+V / Cmd+V) on the website.")
+        print(" 2. Solve the Cloudflare/Turnstile captcha and click 'Generate Tags'.")
+        print(" 3. Click the 'Copy' button on the website to copy the tags.")
+        print(" 4. Return here and press Enter (or paste them below).")
+        print("=" * 70)
+
+        user_input = input("\nPaste tags here OR press Enter to read from clipboard: ").strip()
+
+        tags_string = ""
+        if user_input:
+            tags_string = user_input
+        else:
+            try:
+                tags_string = pyperclip.paste().strip()
+                if tags_string:
+                    print("[*] Successfully read tags from your clipboard!")
+                else:
+                    print("[!] Clipboard was empty. No tags read.")
+            except Exception as e:
+                print(f"[!] Failed to read from clipboard: {e}")
+
+        res = []
+        if tags_string:
+            # Clean up potential leading/trailing quotes or brackets
+            tags_string = tags_string.strip("[]'\"")
+            res = [tag.strip() for tag in tags_string.split(',') if tag.strip()]
+
+        res.extend(['cinemapersonifed', 'Cinema Personified', 'Cinema Personified ' + topic, topic])
+        return res
 
 if __name__ == "__main__":
     # Test run
@@ -75,4 +70,4 @@ if __name__ == "__main__":
     topic, description = extract_topic_and_description(path)
     print(f"Generating tags for: {topic}")
     tags = YoutubeTagsGenerator().generate_tags(topic, description)
-    print("Generated Tags:", tags)
+    print("\nGenerated Tags:", tags)

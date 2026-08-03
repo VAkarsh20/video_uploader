@@ -41,6 +41,7 @@ class VideoUploader:
         )
         if not description_file:
             return
+        description_file = get_description_file()
 
         check = Logger.input(
             "Check the proofread gemini output on the description file. Press Enter to continue (or type 'esc' to leave): "

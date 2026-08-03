@@ -12,11 +12,11 @@ YOUTUBE_DESCRIPTION = """{synopsis}
 -----------------------------------------------------------------------------------------------
 What to watch next:
 
-👉This year's SXSW Vlog: https://youtu.be/F4zV-JIUvsY
+👉This year's SXSW Vlog: https://youtu.be/QyEm-dZ7NM8
+
+👉My Oscars 2026 Predictions: https://youtu.be/in9InwLroiQ
 
 👉My movie reviews: https://www.youtube.com/playlist?list=PLmxNHveyzkrTS6MaCvNNp3rCk4h_fn42C
-
-👉My Criterion Closet visit: https://www.youtube.com/shorts/BLQIACX3CjI
 
 -----------------------------------------------------------------------------------------------
 Where else to find @cinemapersonified⁠⁠⁠:
