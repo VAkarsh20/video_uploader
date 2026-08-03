@@ -71,6 +71,25 @@ class DescriptionGenerator:
         if not srt_file:
             srt_file = Logger.input("Enter the path to the SRT file: ")
 
+        print("\nSelect a category for the generated description:")
+        print(" 1. reviews")
+        print(" 2. trailer_reactions")
+        print(" 3. awards_season")
+        print(" 4. rankings")
+        print(" 5. miscellaneous")
+        print(" 6. unsorted")
+        choice = Logger.input("Enter category number (default: 6): ").strip()
+        category_map = {
+            "1": "reviews",
+            "2": "trailer_reactions",
+            "3": "awards_season",
+            "4": "rankings",
+            "5": "miscellaneous",
+            "6": "unsorted"
+        }
+        category = category_map.get(choice, "unsorted")
+        self.descriptions_dir = os.path.join("shorts_descriptions", category)
+
         # Initialize the AI Session (if not already provided)
         if not self.client:
             self.client = create_gemini_client()

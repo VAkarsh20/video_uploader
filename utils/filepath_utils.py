@@ -164,7 +164,7 @@ def get_most_recent_video_folder() -> str | None:
 
 
 def get_most_recent_files(directory: str, n: int = 3) -> list[str]:
-    """Return the most recently modified files in `directory`.
+    """Return the most recently modified files in `directory` (recursively).
 
     Args:
         directory: Path to scan for files.
@@ -178,12 +178,12 @@ def get_most_recent_files(directory: str, n: int = 3) -> list[str]:
         Logger.warning(f"Directory '{directory}' does not exist.")
         return []
 
-    # Filter out directories and hidden/system files (like .DS_Store)
-    files = [
-        os.path.join(directory, f)
-        for f in os.listdir(directory)
-        if os.path.isfile(os.path.join(directory, f)) and not f.startswith(".")
-    ]
+    # Recursively gather all files, excluding directories and hidden files
+    files = []
+    for root, _, filenames in os.walk(directory):
+        for f in filenames:
+            if not f.startswith("."):
+                files.append(os.path.join(root, f))
 
     # Sort by modification time (most recent first) and return the top `n`
     files.sort(key=lambda x: os.path.getmtime(x), reverse=True)
