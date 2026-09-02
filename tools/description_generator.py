@@ -71,21 +71,19 @@ class DescriptionGenerator:
         if not srt_file:
             srt_file = Logger.input("Enter the path to the SRT file: ")
 
-        print("\nSelect a category for the generated description:")
-        print(" 1. reviews")
-        print(" 2. trailer_reactions")
-        print(" 3. awards_season")
-        print(" 4. rankings")
-        print(" 5. miscellaneous")
-        print(" 6. unsorted")
-        choice = Logger.input("Enter category number (default: 6): ").strip()
+        print("\nWhich type of video are you making:")
+        print(" 1. Movie Review (This goes to reviews/)")
+        print(" 2. Trailer Reactions (this goes to trailer_reactions/)")
+        print(" 3. Awards Season (this goes to awards_season/)")
+        print(" 4. Rankings (this goes to rankings/)")
+        print(" 5. Miscellaneous (this goes to miscellaneous/)")
+        choice = Logger.input("Enter category number: ").strip()
         category_map = {
             "1": "reviews",
             "2": "trailer_reactions",
             "3": "awards_season",
             "4": "rankings",
-            "5": "miscellaneous",
-            "6": "unsorted"
+            "5": "miscellaneous"
         }
         category = category_map.get(choice, "unsorted")
         self.descriptions_dir = os.path.join("shorts_descriptions", category)
@@ -161,9 +159,27 @@ class DescriptionGenerator:
             Logger.error(f"Transcript file not found: {srt_file_path}")
             return None
 
-        # 2. Retrieve the 3 most recent captions to use as style references
-        Logger.info("Fetching recent caption examples for style matching...")
-        caption_files = get_most_recent_files("shorts_descriptions")
+        # 2. Ask user for 3 example caption file names
+        recent = get_most_recent_files("shorts_descriptions", n=5)
+        if recent:
+            print("\nRecent description files (for reference):")
+            for r in recent:
+                print(f"  {r}")
+            print()
+
+        caption_files = []
+        for i in range(1, 4):
+            while True:
+                path_input = Logger.input(f"Enter path for example caption file {i}: ").strip().strip("'").strip('"')
+                if not path_input:
+                    Logger.warning("Path cannot be empty. Please enter a valid file path.")
+                    continue
+                if not os.path.exists(path_input):
+                    Logger.warning(f"File not found: '{path_input}'. Please try again.")
+                    continue
+                caption_files.append(path_input)
+                break
+
         captions = []
         titles = []  # New list for titles
 

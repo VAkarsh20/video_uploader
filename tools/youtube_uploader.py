@@ -77,6 +77,49 @@ class YoutubeUploader:
             # Fallback to stem if pattern doesn't match (strips extension)
             movie_name = description_path.stem
 
+        # Validate/clean title for YouTube
+        needs_prompt = False
+        error_reason = ""
+        if not title:
+            needs_prompt = True
+            error_reason = "empty"
+        elif len(title) > 100 or "<" in title or ">" in title:
+            needs_prompt = True
+            error_reason = "too long (over 100 chars)" if len(title) > 100 else "contains invalid characters (< or >)"
+
+        if needs_prompt:
+            auto_title = ""
+            if title:
+                auto_title = title.replace("<", "").replace(">", "")
+                if len(auto_title) > 100:
+                    truncated = auto_title[:97]
+                    last_space = truncated.rfind(" ")
+                    if last_space > 50:
+                        truncated = truncated[:last_space]
+                    auto_title = truncated.strip() + "..."
+
+            Logger.warning(f"Video title is {error_reason}.")
+            if auto_title:
+                Logger.info(f"Auto-truncated suggestion: '{auto_title}'")
+                prompt_msg = "Press Enter to use suggestion, or type a custom title (max 100 chars):"
+            else:
+                prompt_msg = "Enter a video title (max 100 chars):"
+
+            user_title = Logger.input(prompt_msg)
+            if user_title:
+                title = user_title
+            elif auto_title:
+                title = auto_title
+            else:
+                Logger.error("A video title is required to upload.")
+                sys.exit(1)
+
+            # Ensure final title is clean and doesn't exceed limit
+            title = title.replace("<", "").replace(">", "")
+            if len(title) > 100:
+                title = title[:100]
+                Logger.warning(f"Custom title truncated to 100 characters: '{title}'")
+
         self.send_to_youtube(
             video_file=video_file,
             title=title,
