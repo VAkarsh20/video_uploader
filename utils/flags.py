@@ -1,0 +1,1 @@
+MANUAL_YOUTUBE_TAGS = True

@@ -17,6 +17,7 @@ from utils.description_extractor import (
     extract_topic_and_description,
 )
 from utils import (
+    MANUAL_YOUTUBE_TAGS,
     YoutubeTagsGenerator,
     YOUTUBE_DESCRIPTION,
     create_youtube_client,
@@ -120,12 +121,17 @@ class YoutubeUploader:
                 title = title[:100]
                 Logger.warning(f"Custom title truncated to 100 characters: '{title}'")
 
+        tags = []
+        if MANUAL_YOUTUBE_TAGS:
+            tags = YoutubeTagsGenerator().generate_tags_manually(topic, raw_description)
+        else:
+            tags = YoutubeTagsGenerator().generate_tags(topic, raw_description)
+
         self.send_to_youtube(
             video_file=video_file,
             title=title,
             description=youtube_description,
-            tags=[],
-            # tags=YoutubeTagsGenerator().generate_tags(topic, raw_description),
+            tags=tags,
             srt_file_path=srt_file_path,
         )
 

@@ -63,11 +63,44 @@ class YoutubeTagsGenerator:
         res.extend(['cinemapersonifed', 'Cinema Personified', 'Cinema Personified ' + topic, topic])
         return res
 
+    def generate_tags_manually(self, topic: str, description: str) -> list[str]:
+        """
+        Copies description to clipboard, prompts the user to visit timeskip.io
+        and paste the tags, then parses and returns the tags list with branding tags.
+        """
+        try:
+            pyperclip.copy(description)
+        except Exception as e:
+            Logger.warning(f"Could not copy description to clipboard: {e}")
+
+        prompt_msg = (
+            f"Visit https://timeskip.io/tools/youtube-tags-generator and generate tags for {topic} "
+            f"(Description has been copied to your keyboard). Paste Tags here:\n"
+        )
+        user_input = Logger.input(prompt_msg)
+
+        tags = []
+        if user_input:
+            tags_string = user_input.strip("[]'\"")
+            if "," in tags_string:
+                raw_tags = tags_string.split(",")
+            else:
+                raw_tags = tags_string.splitlines()
+            tags = [tag.strip().strip("'\"") for tag in raw_tags if tag.strip().strip("'\"")]
+
+        tags.extend([
+            "cinema personified",
+            "Cinema Personified",
+            "Cinema Personified {}".format(topic),
+        ])
+
+        return list(dict.fromkeys(tags))
+
 if __name__ == "__main__":
     # Test run
     path = Logger.input("Enter path to markdown file: ").strip("'").strip('"')
     path = Path(path)
     topic, description = extract_topic_and_description(path)
     print(f"Generating tags for: {topic}")
-    tags = YoutubeTagsGenerator().generate_tags(topic, description)
+    tags = YoutubeTagsGenerator().generate_tags_manually(topic, description)
     print("\nGenerated Tags:", tags)

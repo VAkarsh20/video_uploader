@@ -1,3 +1,4 @@
+from .flags import MANUAL_YOUTUBE_TAGS
 from .logger import Logger
 from .filepath_utils import (
     retrieve_video_asset_paths,
@@ -17,6 +18,7 @@ from .gemini_utils import (
 )
 
 __all__ = [
+    "MANUAL_YOUTUBE_TAGS",
     "Logger",
     "retrieve_video_asset_paths",
     "get_video_asset_paths",
