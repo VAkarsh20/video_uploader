@@ -1,6 +1,7 @@
 import os
 import sys
 import re
+import mimetypes
 from pathlib import Path
 import googleapiclient.errors
 from googleapiclient.http import MediaFileUpload
@@ -18,6 +19,7 @@ from utils.description_extractor import (
 )
 from utils import (
     MANUAL_YOUTUBE_TAGS,
+    PLAYLIST_MAP,
     YoutubeTagsGenerator,
     YOUTUBE_DESCRIPTION,
     create_youtube_client,
@@ -127,16 +129,27 @@ class YoutubeUploader:
         else:
             tags = YoutubeTagsGenerator().generate_tags(topic, raw_description)
 
+        category = description_path.parent.name
         self.send_to_youtube(
             video_file=video_file,
             title=title,
             description=youtube_description,
             tags=tags,
             srt_file_path=srt_file_path,
+            cover_file=cover_file,
+            category=category,
         )
 
     def send_to_youtube(
-        self, video_file, title, description, tags, srt_file_path, category_id="1"
+        self,
+        video_file,
+        title,
+        description,
+        tags,
+        srt_file_path,
+        cover_file=None,
+        category=None,
+        category_id="1",
     ):
         """
         Interacts with the YouTube API to upload the video and metadata.
@@ -180,6 +193,25 @@ class YoutubeUploader:
 
         video_id = response["id"]
         Logger.success(f"Upload Complete! Video ID: {video_id}")
+
+        # Upload custom thumbnail if cover file is provided
+        if cover_file and os.path.exists(cover_file):
+            self.upload_thumbnail(youtube, video_id, cover_file)
+        elif not cover_file:
+            Logger.warning("Cover file not provided, skipping thumbnail upload.")
+        else:
+            Logger.warning(
+                f"Cover file not found at '{cover_file}', skipping thumbnail upload."
+            )
+
+        # Add to playlist based on folder category
+        playlist_id = PLAYLIST_MAP.get(category)
+        if playlist_id:
+            self.add_video_to_playlist(youtube, video_id, playlist_id)
+        elif category:
+            Logger.info(
+                f"No playlist mapped for folder '{category}', skipping playlist addition."
+            )
 
         # TODO: Debug Captions Issues
         # # Now upload the captions using the same 'youtube' client
@@ -264,6 +296,48 @@ class YoutubeUploader:
 
         except Exception as e:
             Logger.error(f"Could not verify captions: {e}", exc_info=True)
+
+    def upload_thumbnail(self, youtube, video_id: str, cover_file: str):
+        """Uploads an image file as a custom thumbnail for the specified video."""
+        Logger.info(f"Uploading thumbnail: {cover_file}...")
+        try:
+            mimetype, _ = mimetypes.guess_type(cover_file)
+            if not mimetype:
+                mimetype = "image/jpeg"
+
+            insert_request = youtube.thumbnails().set(
+                videoId=video_id,
+                media_body=MediaFileUpload(cover_file, mimetype=mimetype),
+            )
+            response = insert_request.execute()
+            Logger.success("Thumbnail successfully uploaded!")
+            return response
+        except Exception as e:
+            Logger.error(f"Could not upload thumbnail: {e}")
+
+    def add_video_to_playlist(self, youtube, video_id: str, playlist_id: str):
+        """Adds an uploaded video to the specified YouTube playlist."""
+        Logger.info(f"Adding video {video_id} to playlist {playlist_id}...")
+        try:
+            request = youtube.playlistItems().insert(
+                part="snippet",
+                body={
+                    "snippet": {
+                        "playlistId": playlist_id,
+                        "resourceId": {
+                            "kind": "youtube#video",
+                            "videoId": video_id,
+                        },
+                    }
+                },
+            )
+            response = request.execute()
+            Logger.success(
+                f"Video successfully added to playlist! (Item ID: {response.get('id')})"
+            )
+            return response
+        except Exception as e:
+            Logger.error(f"Could not add video to playlist: {e}")
 
 
 if __name__ == "__main__":

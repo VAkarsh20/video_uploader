@@ -13,6 +13,7 @@ if repo_root not in sys.path:
 
 from utils import (
     Logger,
+    USE_ANTIGRAVITY_FOR_DESCRIPTION_GENERATION,
     call_gemini,
     create_gemini_chat,
     create_gemini_client,
@@ -23,7 +24,26 @@ from utils import (
 
 from utils import get_most_recent_video_folder
 import argparse
+import subprocess
 from getkey import getkey, keys
+
+
+def copy_to_clipboard(text: str) -> bool:
+    """Copies text to the system clipboard using pyperclip or macOS pbcopy."""
+    try:
+        import pyperclip
+        pyperclip.copy(text)
+        return True
+    except Exception:
+        pass
+
+    try:
+        process = subprocess.Popen(["pbcopy"], stdin=subprocess.PIPE, close_fds=True)
+        process.communicate(input=text.encode("utf-8"))
+        return True
+    except Exception as e:
+        Logger.error(f"Failed to copy to clipboard: {e}")
+        return False
 
 
 class DescriptionGenerator:
@@ -137,6 +157,67 @@ class DescriptionGenerator:
 
         return filename
 
+    def generate_description_with_antigravity(self, topic: str = None, srt_file: str = None) -> str | None:
+        """
+        Orchestrates prompt generation for Antigravity, copying the prompt with target file to clipboard.
+        """
+        log_file = "automation_debug.log"
+        Logger(log_file_path=log_file)
+
+        # 1. Parameter discovery or interactive input
+        if not topic:
+            topic = Logger.input("Enter the topic of the video: ")
+        if not srt_file:
+            srt_file = Logger.input("Enter the path to the SRT file: ")
+
+        print("\nWhich type of video are you making:")
+        print(" 1. Movie Review (This goes to reviews/)")
+        print(" 2. Trailer Reactions (this goes to trailer_reactions/)")
+        print(" 3. Awards Season (this goes to awards_season/)")
+        print(" 4. Rankings (this goes to rankings/)")
+        print(" 5. Miscellaneous (this goes to miscellaneous/)")
+        choice = Logger.input("Enter category number: ").strip()
+        category_map = {
+            "1": "reviews",
+            "2": "trailer_reactions",
+            "3": "awards_season",
+            "4": "rankings",
+            "5": "miscellaneous",
+        }
+        category = category_map.get(choice, "unsorted")
+        self.descriptions_dir = os.path.join("shorts_descriptions", category)
+
+        # Prep data
+        filename = self.get_filename(topic)
+        prompt = self.generate_prompt(topic, srt_file)
+        if not prompt:
+            return None
+
+        # Prepend TARGET FILE: <filename> (Method 2)
+        antigravity_prompt = f"TARGET FILE: {filename}\n\n{prompt.strip()}"
+
+        # Copy to clipboard
+        copied = copy_to_clipboard(antigravity_prompt)
+        if copied:
+            Logger.success("Prompt copied to clipboard successfully!")
+        else:
+            Logger.warning("Could not automatically copy to clipboard. Please copy manually.")
+
+        print(
+            f"\n{Logger.SUCCESS}[SUCCESS]{Logger.ENDC} Prompt ready for Antigravity!\n"
+            f"  1. Paste the prompt into Antigravity to generate your caption options.\n"
+            f"  2. In Antigravity, use 'Grade this: <draft>' to proofread, and 'Send to file:' to save it.\n"
+            f"  Target File: {filename}\n"
+        )
+
+        confirm = Logger.input(
+            "Once you have generated and saved the caption to the file using Antigravity, press Enter to continue (or type 'esc' to cancel): "
+        )
+        if confirm.strip().lower() in ["esc", "exit", "quit"]:
+            Logger.info("User cancelled the flow.")
+            return None
+
+        return filename
 
     def generate_prompt(self, topic: str, srt_file_path: str) -> str | None:
         """Build the final Gemini prompt using the transcript and example captions.
@@ -284,4 +365,7 @@ class DescriptionGenerator:
 
 
 if __name__ == "__main__":
-    DescriptionGenerator().generate_description()
+    if USE_ANTIGRAVITY_FOR_DESCRIPTION_GENERATION:
+        DescriptionGenerator().generate_description_with_antigravity()
+    else:
+        DescriptionGenerator().generate_description()

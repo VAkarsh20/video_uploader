@@ -38,6 +38,12 @@ Copyright Disclaimer under section 107 of the Copyright Act 1976, allowance is m
 {hashtags}
 """
 
+PLAYLIST_MAP = {
+    "reviews": "PLmxNHveyzkrTS6MaCvNNp3rCk4h_fn42C",
+    "trailer_reactions": "PLf8RxMG8LrJI",
+    "awards_season": "PLmxNHveyzkrQIQaHS9SG_1ykgtJAuAtVb",
+}
+
 
 def create_youtube_client(scopes: list[str]):
     """

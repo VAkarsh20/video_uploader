@@ -6,7 +6,9 @@ import time
 class Logger:
     HEADER = "\033[95m"
     INFO = "\033[94m"
+    OKBLUE = INFO
     SUCCESS = "\033[92m"
+    OKGREEN = SUCCESS
     WARNING = "\033[93m"
     FAIL = "\033[91m"
     BOLD = "\033[1m"

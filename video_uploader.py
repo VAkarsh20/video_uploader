@@ -5,7 +5,12 @@ from tools.description_generator import DescriptionGenerator
 from tools.email_description_uploader import EmailDescriptionUploader
 from tools.google_photos_uploader import GooglePhotosUploader
 from tools.youtube_uploader import YoutubeUploader
-from utils import Logger, get_video_asset_paths, get_description_file
+from utils import (
+    Logger,
+    USE_ANTIGRAVITY_FOR_DESCRIPTION_GENERATION,
+    get_video_asset_paths,
+    get_description_file,
+)
 
 
 class VideoUploader:
@@ -36,15 +41,20 @@ class VideoUploader:
         topic = Logger.input("Enter the topic of the video: ")
 
         # 1. generate_description
-        description_file = self.description_generator.generate_description(
-            topic=topic, srt_file=srt
-        )
+        if USE_ANTIGRAVITY_FOR_DESCRIPTION_GENERATION:
+            description_file = self.description_generator.generate_description_with_antigravity(
+                topic=topic, srt_file=srt
+            )
+        else:
+            description_file = self.description_generator.generate_description(
+                topic=topic, srt_file=srt
+            )
         if not description_file:
             return
         description_file = get_description_file()
 
         check = Logger.input(
-            "Check the proofread gemini output on the description file. Press Enter to continue (or type 'esc' to leave): "
+            "Check the proofread output on the description file. Press Enter to continue (or type 'esc' to leave): "
         )
         if check.lower() in ["esc", "exit", "quit"]:
             Logger.info("User exited the flow.")
@@ -64,7 +74,10 @@ class VideoUploader:
 
     def generate_description(self):
         """Stage 1: AI Prompt Generation."""
-        return self.description_generator.generate_description()
+        if USE_ANTIGRAVITY_FOR_DESCRIPTION_GENERATION:
+            return self.description_generator.generate_description_with_antigravity()
+        else:
+            return self.description_generator.generate_description()
 
     def email_description(self, file_path=None):
         """Stage 2: Deliver via Email."""
